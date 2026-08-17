@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Simulasi Smart Flood Alert System</title>
+<style>
+  :root{
+    --river-deep:#0b2e4f;
+    --river-mid:#1d5c8a;
+    --river-light:#4a8fbd;
+    --bank:#e8e1d0;
+    --panel:#0f1f2e;
+    --panel-2:#16293a;
+    --ink:#eef3f6;
+    --ink-muted:#9db2c2;
+    --safe:#3fae6a;
+    --watch:#e0a825;
+    --danger:#d8483e;
+    --line:#25415a;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: linear-gradient(180deg, var(--bank) 0%, var(--bank) 38%, #cbd9d0 38%, #cbd9d0 100%);
+    min-height:100vh;
+    padding:32px 16px;
+    color:#1c2a22;
+  }
+  .wrap{max-width:920px;margin:0 auto;}
+  header{margin-bottom:24px;}
+  .eyebrow{
+    font-size:12px;letter-spacing:.14em;text-transform:uppercase;
+    color:#4a6a58;font-weight:600;margin-bottom:6px;
+  }
+  h1{
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size:30px;margin:0 0 6px;color:#12261c;font-weight:700;
+  }
+  .sub{font-size:14px;color:#4a6a58;max-width:560px;line-height:1.5;}
+
+  .stage{
+    background: var(--panel);
+    border-radius:18px;
+    padding:28px;
+    display:grid;
+    grid-template-columns: 260px 1fr;
+    gap:28px;
+    box-shadow: 0 20px 50px -20px rgba(10,25,20,0.4);
+  }
+  @media (max-width:680px){ .stage{grid-template-columns:1fr;} }
+
+  .river-col{display:flex;flex-direction:column;align-items:center;}
+  .tube{
+    position:relative;
+    width:120px;height:340px;
+    border:2px solid var(--line);
+    border-radius:10px;
+    overflow:hidden;
+    background: linear-gradient(180deg, #0c1b28, #0c1b28);
+  }
+  .water{
+    position:absolute;bottom:0;left:0;right:0;
+    background: linear-gradient(180deg, var(--river-light), var(--river-mid) 55%, var(--river-deep));
+    transition: height .5s ease;
+  }
+  .ripple{
+    position:absolute;left:0;right:0;height:6px;
+    background: rgba(255,255,255,0.18);
+    animation: ripple 2.4s ease-in-out infinite;
+  }
+  @keyframes ripple{
+    0%,100%{ transform: translateY(0); opacity:.5;}
+    50%{ transform: translateY(-3px); opacity:.9;}
+  }
+  .zone-line{
+    position:absolute;left:0;right:0;height:1px;
+    background: rgba(255,255,255,0.25);
+  }
+  .zone-label{
+    position:absolute;right:-64px;font-size:10px;color:var(--ink-muted);
+    transform:translateY(-50%);white-space:nowrap;
+  }
+  .sensor{
+    width:40px;height:14px;background:#7d8f9c;border-radius:3px;
+    margin-top:10px;position:relative;
+  }
+  .sensor::after{
+    content:'';position:absolute;left:50%;top:100%;width:1px;height:16px;
+    background:#7d8f9c;transform:translateX(-50%);
+  }
+  .sensor-label{font-size:11px;color:var(--ink-muted);margin-top:16px;text-align:center;}
+
+  .status-badge{
+    margin-top:20px;padding:8px 16px;border-radius:999px;
+    font-size:13px;font-weight:600;letter-spacing:.02em;
+    display:flex;align-items:center;gap:8px;
+  }
+  .dot{width:8px;height:8px;border-radius:50%;}
+
+  .panel-col{display:flex;flex-direction:column;gap:20px;}
+
+  .readout{
+    display:flex;justify-content:space-between;align-items:baseline;
+    border-bottom:1px solid var(--line);padding-bottom:14px;
+  }
+  .readout .val{font-size:40px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;}
+  .readout .unit{font-size:14px;color:var(--ink-muted);margin-left:4px;}
+  .readout .label{font-size:12px;color:var(--ink-muted);text-transform:uppercase;letter-spacing:.08em;}
+
+  .control-block label{
+    font-size:12px;color:var(--ink-muted);text-transform:uppercase;letter-spacing:.06em;
+    display:block;margin-bottom:8px;
+  }
+  input[type=range]{
+    width:100%;accent-color:#4a8fbd;height:4px;
+  }
+
+  .threshold-grid{
+    display:grid;grid-template-columns:repeat(3,1fr);gap:10px;
+  }
+  .threshold{
+    background:var(--panel-2);border-radius:10px;padding:12px;
+    border:1px solid var(--line);
+  }
+  .threshold .t-label{font-size:11px;color:var(--ink-muted);margin-bottom:4px;}
+  .threshold .t-val{font-size:18px;font-weight:600;color:var(--ink);}
+
+  .log{
+    background:var(--panel-2);border-radius:10px;padding:14px 16px;
+    border:1px solid var(--line);
+    font-size:13px;color:var(--ink-muted);
+    max-height:150px;overflow-y:auto;
+  }
+  .log-title{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-muted);margin-bottom:8px;}
+  .log-entry{padding:5px 0;border-bottom:1px solid var(--line);display:flex;gap:8px;}
+  .log-entry:last-child{border-bottom:none;}
+  .log-entry .tag{font-weight:600;min-width:64px;}
+
+  .actuators{display:flex;gap:16px;}
+  .actuator{
+    flex:1;background:var(--panel-2);border-radius:10px;padding:14px;
+    border:1px solid var(--line);text-align:center;
+  }
+  .actuator .a-name{font-size:11px;color:var(--ink-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;}
+  .buzz-icon{
+    width:32px;height:32px;margin:0 auto;border-radius:50%;
+    background:var(--line);display:flex;align-items:center;justify-content:center;
+    transition: background .3s;
+  }
+  .buzz-icon.on{background:var(--danger); box-shadow: 0 0 0 6px rgba(216,72,62,0.18);}
+  .buzz-icon svg{width:16px;height:16px;stroke:var(--ink);}
+
+  .notice{
+    font-size:12px;color:var(--ink-muted);margin-top:4px;
+  }
+
+  footer{
+    margin-top:20px;font-size:12px;color:#5a7060;line-height:1.6;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Simulasi Digital — Prototipe Lomba</div>
+    <h1>Smart Flood Alert System</h1>
+    <p class="sub">Simulasi cara kerja sistem peringatan dini banjir berbasis IoT. Geser slider untuk mengubah ketinggian air dan lihat bagaimana sistem merespons secara otomatis.</p>
+  </header>
+
+  <div class="stage">
+    <div class="river-col">
+      <div class="tube" id="tube">
+        <div class="water" id="water" style="height:20%">
+          <div class="ripple" style="top:0;"></div>
+        </div>
+        <div class="zone-line" style="bottom:70%;"><span class="zone-label">Bahaya</span></div>
+        <div class="zone-line" style="bottom:45%;"><span class="zone-label">Waspada</span></div>
+      </div>
+      <div class="sensor"></div>
+      <div class="sensor-label">Sensor ultrasonik<br>(pembacaan jarak ke air)</div>
+      <div class="status-badge" id="statusBadge" style="background:rgba(63,174,106,0.15);color:var(--safe);">
+        <span class="dot" style="background:var(--safe);" id="statusDot"></span>
+        <span id="statusText">Status: Aman</span>
+      </div>
+    </div>
+
+    <div class="panel-col">
+      <div class="readout">
+        <div>
+          <div class="label">Ketinggian air terbaca</div>
+          <span class="val" id="valDisplay">20</span><span class="unit">cm</span>
+        </div>
+        <div class="threshold-grid" style="display:block;text-align:right;">
+          <div class="t-label">Level maksimum tampungan</div>
+          <div class="t-val">100 cm</div>
+        </div>
+      </div>
+
+      <div class="control-block">
+        <label for="waterSlider">Simulasikan kenaikan air</label>
+        <input type="range" id="waterSlider" min="0" max="100" value="20">
+      </div>
+
+      <div class="threshold-grid">
+        <div class="threshold">
+          <div class="t-label">Aman</div>
+          <div class="t-val" style="color:var(--safe);">0–44 cm</div>
+        </div>
+        <div class="threshold">
+          <div class="t-label">Waspada</div>
+          <div class="t-val" style="color:var(--watch);">45–69 cm</div>
+        </div>
+        <div class="threshold">
+          <div class="t-label">Bahaya</div>
+          <div class="t-val" style="color:var(--danger);">70–100 cm</div>
+        </div>
+      </div>
+
+      <div class="actuators">
+        <div class="actuator">
+          <div class="a-name">Buzzer lokal</div>
+          <div class="buzz-icon" id="buzzIcon">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          </div>
+          <div class="notice" id="buzzText">Nonaktif</div>
+        </div>
+        <div class="actuator">
+          <div class="a-name">Notifikasi aplikasi</div>
+          <div class="buzz-icon" id="notifIcon">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>
+          </div>
+          <div class="notice" id="notifText">Nonaktif</div>
+        </div>
+      </div>
+
+      <div class="log">
+        <div class="log-title">Log peringatan sistem</div>
+        <div id="logList">
+          <div class="log-entry"><span class="tag" style="color:var(--safe);">AMAN</span><span>Sistem dimulai, ketinggian air 20 cm.</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Simulasi ini merepresentasikan alur kerja purwarupa: sensor ultrasonik membaca ketinggian air → mikrokontroler (ESP32) memproses data → sistem memicu buzzer lokal dan notifikasi aplikasi saat melewati ambang batas waspada/bahaya. Ambang batas dapat disesuaikan dengan karakteristik lokasi pemasangan sebenarnya.
+  </footer>
+</div>
+
+<script>
+const slider = document.getElementById('waterSlider');
+const water = document.getElementById('water');
+const valDisplay = document.getElementById('valDisplay');
+const statusBadge = document.getElementById('statusBadge');
+const statusDot = document.getElementById('statusDot');
+const statusText = document.getElementById('statusText');
+const buzzIcon = document.getElementById('buzzIcon');
+const buzzText = document.getElementById('buzzText');
+const notifIcon = document.getElementById('notifIcon');
+const notifText = document.getElementById('notifText');
+const logList = document.getElementById('logList');
+
+let lastZone = 'aman';
+
+function zoneOf(v){
+  if(v >= 70) return 'bahaya';
+  if(v >= 45) return 'waspada';
+  return 'aman';
+}
+
+function colorFor(zone){
+  if(zone==='bahaya') return getComputedStyle(document.documentElement).getPropertyValue('--danger');
+  if(zone==='waspada') return getComputedStyle(document.documentElement).getPropertyValue('--watch');
+  return getComputedStyle(document.documentElement).getPropertyValue('--safe');
+}
+
+function addLog(zone, v){
+  const entry = document.createElement('div');
+  entry.className = 'log-entry';
+  const tag = document.createElement('span');
+  tag.className = 'tag';
+  tag.style.color = colorFor(zone);
+  tag.textContent = zone.toUpperCase();
+  const msg = document.createElement('span');
+  const time = new Date().toLocaleTimeString('id-ID', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  if(zone==='bahaya'){
+    msg.textContent = `[${time}] Ketinggian ${v} cm — peringatan bahaya dikirim ke warga.`;
+  } else if(zone==='waspada'){
+    msg.textContent = `[${time}] Ketinggian ${v} cm — status waspada, warga diberi notifikasi dini.`;
+  } else {
+    msg.textContent = `[${time}] Ketinggian ${v} cm — kondisi kembali aman.`;
+  }
+  entry.appendChild(tag);
+  entry.appendChild(msg);
+  logList.prepend(entry);
+  while(logList.children.length > 6){
+    logList.removeChild(logList.lastChild);
+  }
+}
+
+function update(){
+  const v = parseInt(slider.value, 10);
+  valDisplay.textContent = v;
+  water.style.height = v + '%';
+
+  const zone = zoneOf(v);
+  const c = colorFor(zone);
+  statusBadge.style.background = zone==='bahaya' ? 'rgba(216,72,62,0.15)' : zone==='waspada' ? 'rgba(224,168,37,0.15)' : 'rgba(63,174,106,0.15)';
+  statusBadge.style.color = c;
+  statusDot.style.background = c;
+  statusText.textContent = 'Status: ' + (zone==='bahaya' ? 'Bahaya' : zone==='waspada' ? 'Waspada' : 'Aman');
+
+  const buzzOn = zone !== 'aman';
+  buzzIcon.classList.toggle('on', buzzOn && zone==='bahaya');
+  buzzText.textContent = zone==='bahaya' ? 'Aktif (bunyi terus)' : zone==='waspada' ? 'Standby' : 'Nonaktif';
+
+  notifIcon.classList.toggle('on', zone!=='aman');
+  notifText.textContent = zone==='bahaya' ? 'Terkirim: peringatan bahaya' : zone==='waspada' ? 'Terkirim: peringatan dini' : 'Nonaktif';
+
+  if(zone !== lastZone){
+    addLog(zone, v);
+    lastZone = zone;
+  }
+}
+
+slider.addEventListener('input', update);
+update();
+</script>
+</body>
+</html>
